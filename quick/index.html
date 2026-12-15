@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nakamas</title><link rel="stylesheet" href="/app.css">
+<main>
+<header><strong><svg width="30" height="30" viewBox="0 0 256 256" aria-hidden="true"><path fill="#ffac35" d="M37 196 62 56H103L156 138 171 56H213L188 196H149L94 111 79 196Z"/><path fill="#64ffe0" d="M120 210H185L182 224H117Z"/></svg> Nakamas</strong><span id="badge">guest</span></header>
+<p id="status" role="status">Loading Nakamas… If this stays on screen, open the original link in Chrome or Safari.</p>
+<section id="recover" hidden>
+<label>Original invite link<input id="original" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the full link here"></label>
+<button id="restore">Use invite</button>
+</section>
+<section id="setup" hidden>
+<label>Your name<input id="name" maxlength="24" autocomplete="off" placeholder="Nickname (optional)"></label>
+<small id="notice"></small><button id="start">Join</button>
+<small>Microphone goes live on connection. You can also join with text only.</small>
+</section>
+<section id="call" hidden>
+<h2 id="room" hidden></h2><div class="speakers"><span id="self"></span><span id="other"></span></div><div id="check"></div><small>Compare this code privately with your friend.</small>
+<audio autoplay playsinline id="audio"></audio><small id="levels">Checking audio…</small><button id="play">Enable sound</button>
+<div id="history" role="log"></div>
+<form><input maxlength="800" id="message" autocomplete="off" placeholder="Message or /help" aria-label="Message"><button>Send</button></form>
+</section>
+<footer><button id="mute" hidden>Mute</button><button id="leave" hidden>Leave</button></footer>
+</main><script src="/app.js"></script></html>
