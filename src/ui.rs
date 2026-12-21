@@ -10,7 +10,7 @@ use std::{
     sync::atomic::Ordering::Relaxed,
     time::{Duration, Instant},
 };
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 15] = [
     "Amber",
     "Classic",
     "Modern",
@@ -21,6 +21,11 @@ const NAMES: [&str; 10] = [
     "Manga",
     "Arcade",
     "Hacker",
+    "Sci-Fi / Space Exploration",
+    "Cyberpunk / Neo-Tokyo",
+    "Mecha / Industrial Hangar",
+    "Mystic / Bioluminescent Forest",
+    "Dark Fantasy / Blood Moon",
 ];
 const KEYS: [(&str, i32); 5] = [
     ("F8", 119),
@@ -67,6 +72,21 @@ fn palette(t: usize) -> Ink {
         ],
         9 => [
             0x050c08, 0x0d190e, 0x31512a, 0xe9ffdc, 0x91bd83, 0x9cfa34, 0x42ec99,
+        ],
+        10 => [
+            0x0b0f26, 0x1a365d, 0x3b1b54, 0xe6f0fa, 0x9bb8d0, 0x00d2ff, 0x789bc7,
+        ],
+        11 => [
+            0x12101c, 0x24172f, 0x6a0dad, 0xf2ecff, 0xa99bbe, 0xff007f, 0x00f0ff,
+        ],
+        12 => [
+            0x1e293b, 0x253447, 0x4a5568, 0xe2e8f0, 0x9ba8b8, 0x00e5ff, 0xf39c12,
+        ],
+        13 => [
+            0x0b2516, 0x143526, 0x285943, 0xe4f7e9, 0x8db8a0, 0x00f5d4, 0xfbbf24,
+        ],
+        14 => [
+            0x0b0a0f, 0x1a2340, 0x3a0007, 0xe2e8f0, 0x9aa3b7, 0x9333ea, 0xe2e8f0,
         ],
         _ => [
             0x100f0d, 0x191713, 0x493920, 0xffefd7, 0xbcae97, 0xffa431, 0xffc577,
@@ -183,6 +203,7 @@ fn speaking(
 }
 pub struct App {
     art: TextureHandle,
+    extra_art: TextureHandle,
     logo: TextureHandle,
     room_name: String,
     muted_start: bool,
@@ -252,6 +273,17 @@ impl App {
             ),
             TextureOptions::NEAREST,
         );
+        let extra_png = image::load_from_memory(include_bytes!("../assets/themes-extra.png"))
+            .expect("extra theme atlas")
+            .to_rgba8();
+        let extra_art = ctx.load_texture(
+            "extra-panoramas",
+            ColorImage::from_rgba_unmultiplied(
+                [extra_png.width() as usize, extra_png.height() as usize],
+                extra_png.as_raw(),
+            ),
+            TextureOptions::NEAREST,
+        );
         let mark = icon();
         let logo = ctx.load_texture(
             "Nakamas",
@@ -262,6 +294,7 @@ impl App {
             logo,
             room_name: String::new(),
             art,
+            extra_art,
             muted_start: false,
             theme,
             alias: "Guest".into(),
@@ -1153,10 +1186,18 @@ impl App {
         }
     }
     fn banner(&self, p: &Painter, r: Rect, index: usize) {
-        let offset = (index - 4) as f32 / 6.;
-        let pad = 2. / 1254.;
-        let uv = Rect::from_min_max(pos2(0., offset + pad), pos2(1., offset + 1. / 6. - pad));
-        p.image(self.art.id(), r, uv, C::WHITE);
+        let (texture, row, rows) = if index < 10 {
+            (self.art.id(), index - 4, 6.)
+        } else {
+            (self.extra_art.id(), index - 10, 5.)
+        };
+        let offset = row as f32 / rows;
+        let pad = 1. / 208.;
+        let uv = Rect::from_min_max(
+            pos2(0., offset + pad),
+            pos2(1., offset + 1. / rows - pad),
+        );
+        p.image(texture, r, uv, C::WHITE);
     }
     fn panel(&mut self, ctx: &Context, k: Ink, ui: &mut Ui) {
         ui.set_width(550.);
@@ -1287,9 +1328,14 @@ impl App {
                 }
             }
             Dialog::Themes => {
-                for row in 0..5 {
+                ScrollArea::vertical()
+                    .id_salt("theme-picker")
+                    .max_height((ctx.screen_rect().height() - 210.).clamp(280., 560.))
+                    .show(ui, |ui| {
+                for row in 0..8 {
                     ui.horizontal(|ui| {
                         for i in [row * 2, row * 2 + 1] {
+                            if i >= NAMES.len() { continue; }
                             let name = NAMES[i];
                             let a = palette(i);
                             let (area, response) =
@@ -1358,6 +1404,7 @@ impl App {
                         }
                     });
                 }
+                    });
             }
             Dialog::Settings => {
                 let editable = self.session.is_none();
