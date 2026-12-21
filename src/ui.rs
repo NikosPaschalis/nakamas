@@ -10,7 +10,7 @@ use std::{
     sync::atomic::Ordering::Relaxed,
     time::{Duration, Instant},
 };
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 15] = [
     "Amber",
     "Classic",
     "Modern",
@@ -21,6 +21,11 @@ const NAMES: [&str; 10] = [
     "Manga",
     "Arcade",
     "Hacker",
+    "Sci-Fi / Space Exploration",
+    "Cyberpunk / Neo-Tokyo",
+    "Mecha / Industrial Hangar",
+    "Mystic / Bioluminescent Forest",
+    "Dark Fantasy / Blood Moon",
 ];
 const KEYS: [(&str, i32); 5] = [
     ("F8", 119),
@@ -67,6 +72,21 @@ fn palette(t: usize) -> Ink {
         ],
         9 => [
             0x050c08, 0x0d190e, 0x31512a, 0xe9ffdc, 0x91bd83, 0x9cfa34, 0x42ec99,
+        ],
+        10 => [
+            0x0b0f26, 0x1a365d, 0x3b1b54, 0xe6f0fa, 0x9bb8d0, 0x00d2ff, 0x789bc7,
+        ],
+        11 => [
+            0x12101c, 0x24172f, 0x6a0dad, 0xf2ecff, 0xa99bbe, 0xff007f, 0x00f0ff,
+        ],
+        12 => [
+            0x1e293b, 0x253447, 0x4a5568, 0xe2e8f0, 0x9ba8b8, 0x00e5ff, 0xf39c12,
+        ],
+        13 => [
+            0x0b2516, 0x143526, 0x285943, 0xe4f7e9, 0x8db8a0, 0x00f5d4, 0xfbbf24,
+        ],
+        14 => [
+            0x0b0a0f, 0x1a2340, 0x3a0007, 0xe2e8f0, 0x9aa3b7, 0x9333ea, 0xe2e8f0,
         ],
         _ => [
             0x100f0d, 0x191713, 0x493920, 0xffefd7, 0xbcae97, 0xffa431, 0xffc577,
@@ -183,6 +203,7 @@ fn speaking(
 }
 pub struct App {
     art: TextureHandle,
+    extra_art: TextureHandle,
     logo: TextureHandle,
     room_name: String,
     muted_start: bool,
@@ -252,6 +273,17 @@ impl App {
             ),
             TextureOptions::NEAREST,
         );
+        let extra_png = image::load_from_memory(include_bytes!("../assets/themes-extra.png"))
+            .expect("extra theme atlas")
+            .to_rgba8();
+        let extra_art = ctx.load_texture(
+            "extra-panoramas",
+            ColorImage::from_rgba_unmultiplied(
+                [extra_png.width() as usize, extra_png.height() as usize],
+                extra_png.as_raw(),
+            ),
+            TextureOptions::NEAREST,
+        );
         let mark = icon();
         let logo = ctx.load_texture(
             "Nakamas",
@@ -262,6 +294,7 @@ impl App {
             logo,
             room_name: String::new(),
             art,
+            extra_art,
             muted_start: false,
             theme,
             alias: "Guest".into(),
@@ -842,7 +875,14 @@ impl App {
             false,
         );
         p.hline(0.0..=w, rows, line);
-        let step = ((bottom - rows - 70.) / (count + 1) as f32).clamp(21., 43.);
+        // A normal link room has two people. Give both participants room to breathe.
+        // Keep the compact roster for desktop rooms that can contain more people.
+        let card_layout = count <= 1;
+        let step = if card_layout {
+            ((bottom - rows - 20.) / (count + 1) as f32).clamp(76., 112.)
+        } else {
+            ((bottom - rows - 70.) / (count + 1) as f32).clamp(21., 43.)
+        };
         let now = Instant::now();
         for (i, (id, name, muted, silenced, peak)) in
             std::iter::once((None, self.alias.as_str(), !live, false, level))
@@ -856,78 +896,169 @@ impl App {
             let cy = rows + 5. + (i as f32 + 0.5) * step;
             let active = speaking(&mut self.voices, id, peak, muted || silenced, now);
             let area = rect(9., cy - step / 2., split - 18., step - 1.);
-            if active {
-                p.rect_filled(area, 4., k.accent.gamma_multiply(0.18));
+
+            if card_layout {
                 p.rect_filled(
-                    rect(9., area.top() + 2., 3., area.height() - 4.),
-                    2.,
-                    k.accent,
+                    area,
+                    7.,
+                    if active { k.accent.gamma_multiply(0.13) } else { k.deck },
                 );
-                for j in 0..5 {
-                    let amp = 0.28
-                        + 0.72
-                            * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
-                                .sin()
-                                .abs());
-                    let height = 3. + amp * (6. + peak.min(24) as f32 * 0.28);
+                p.rect_stroke(
+                    area,
+                    7.,
+                    Stroke::new(1., if active { k.accent } else { k.line }),
+                    StrokeKind::Inside,
+                );
+                let avatar = pos2(area.left() + 31., cy);
+                p.circle_filled(avatar, 17., k.bg);
+                let initials = name
+                    .split_whitespace()
+                    .filter_map(|part| part.chars().next())
+                    .take(2)
+                    .collect::<String>()
+                    .to_uppercase();
+                p.text(
+                    avatar,
+                    Align2::CENTER_CENTER,
+                    initials,
+                    bold(12.),
+                    if active { k.accent } else { k.fg },
+                );
+                if active {
+                    let pulse = 0.75
+                        + 0.25 * (self.start.elapsed().as_secs_f32() * 8.).sin().abs();
+                    p.circle_stroke(
+                        avatar,
+                        21.,
+                        Stroke::new(1.5 + pulse, k.accent),
+                    );
+                }
+                let suffix = if i == 0 { "YOU" } else { "CONNECTED" };
+                word(
+                    &p,
+                    area.left() + 58.,
+                    cy - 10.,
+                    name,
+                    15.,
+                    if active { k.accent } else { k.fg },
+                    true,
+                );
+                word(
+                    &p,
+                    area.left() + 58.,
+                    cy + 12.,
+                    &format!("#{:02}  /  {suffix}", i + 1),
+                    10.,
+                    k.dim,
+                    false,
+                );
+                let status = if active {
+                    "SPEAKING"
+                } else if silenced {
+                    "MUTED HERE"
+                } else if muted {
+                    "MIC OFF"
+                } else {
+                    "ONLINE"
+                };
+                word(
+                    &p,
+                    area.right() - 91.,
+                    cy - 10.,
+                    status,
+                    9.,
+                    if active { k.accent } else { k.dim },
+                    true,
+                );
+                if active {
+                    for j in 0..4 {
+                        let amp = 0.28
+                            + 0.72
+                                * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
+                                    .sin()
+                                    .abs());
+                        let height = 3. + amp * (5. + peak.min(24) as f32 * 0.22);
+                        p.rect_filled(
+                            rect(area.right() - 36. + j as f32 * 5., cy + 10. - height * 0.5, 3., height),
+                            1.,
+                            k.accent,
+                        );
+                    }
+                } else {
+                    p.circle_filled(
+                        pos2(area.right() - 13., cy + 11.),
+                        3.,
+                        if muted || silenced { k.dim } else { k.aux },
+                    );
+                }
+            } else {
+                if active {
+                    p.rect_filled(area, 4., k.accent.gamma_multiply(0.18));
                     p.rect_filled(
-                        rect(split - 54. + j as f32 * 6., cy - height * 0.5, 3., height),
-                        1.,
+                        rect(9., area.top() + 2., 3., area.height() - 4.),
+                        2.,
                         k.accent,
+                    );
+                    p.circle_stroke(
+                        pos2(43., cy),
+                        11.,
+                        Stroke::new(1.5, k.accent),
+                    );
+                    for j in 0..5 {
+                        let amp = 0.28
+                            + 0.72
+                                * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
+                                    .sin()
+                                    .abs());
+                        let height = 3. + amp * (6. + peak.min(24) as f32 * 0.28);
+                        p.rect_filled(
+                            rect(split - 54. + j as f32 * 6., cy - height * 0.5, 3., height),
+                            1.,
+                            k.accent,
+                        );
+                    }
+                }
+                word(
+                    &p,
+                    18.,
+                    cy,
+                    &format!("#{:02}", i + 1),
+                    12.,
+                    if active { k.accent } else { k.dim },
+                    false,
+                );
+                let size = 14.;
+                let max = ((split - 126.) / (size * 0.62)) as usize;
+                let suffix = if i == 0 { " · me" } else { "" };
+                let limit = max.saturating_sub(suffix.chars().count());
+                let mut title = name.chars().take(limit).collect::<String>();
+                if name.chars().count() > limit {
+                    title.pop();
+                    title.push('…');
+                }
+                title.push_str(suffix);
+                word(
+                    &p,
+                    54.,
+                    cy,
+                    &title,
+                    size,
+                    if active { k.accent } else if silenced { k.dim } else { k.fg },
+                    active,
+                );
+                if !active {
+                    word(
+                        &p,
+                        split - 61.,
+                        cy,
+                        if silenced { "LOCAL" } else if muted { "MUTE" } else { "  ON" },
+                        12.,
+                        k.dim,
+                        true,
                     );
                 }
             }
-            word(
-                &p,
-                18.,
-                cy,
-                &format!("#{:02}", i + 1),
-                12.,
-                if active { k.accent } else { k.dim },
-                false,
-            );
-            let size = if step < 26. { 14. } else { 16. };
-            let max = ((split - 126.) / (size * 0.62)) as usize;
-            let suffix = if i == 0 { " · me" } else { "" };
-            let limit = max.saturating_sub(suffix.chars().count());
-            let mut title = name.chars().take(limit).collect::<String>();
-            if name.chars().count() > limit {
-                title.pop();
-                title.push('…');
-            }
-            title.push_str(suffix);
-            word(
-                &p,
-                54.,
-                cy,
-                &title,
-                size,
-                if active {
-                    k.accent
-                } else if silenced {
-                    k.dim
-                } else {
-                    k.fg
-                },
-                active,
-            );
-            if !active {
-                word(
-                    &p,
-                    split - 61.,
-                    cy,
-                    if silenced {
-                        "LOCAL"
-                    } else if muted {
-                        "MUTE"
-                    } else {
-                        "  ON"
-                    },
-                    12.,
-                    k.dim,
-                    true,
-                );
-            }
+
             if i > 0 {
                 ui.interact(area, Id::new(("person", id)), Sense::hover())
                     .on_hover_text(format!(
@@ -1055,10 +1186,18 @@ impl App {
         }
     }
     fn banner(&self, p: &Painter, r: Rect, index: usize) {
-        let offset = (index - 4) as f32 / 6.;
-        let pad = 2. / 1254.;
-        let uv = Rect::from_min_max(pos2(0., offset + pad), pos2(1., offset + 1. / 6. - pad));
-        p.image(self.art.id(), r, uv, C::WHITE);
+        let (texture, row, rows) = if index < 10 {
+            (self.art.id(), index - 4, 6.)
+        } else {
+            (self.extra_art.id(), index - 10, 5.)
+        };
+        let offset = row as f32 / rows;
+        let pad = 1. / 208.;
+        let uv = Rect::from_min_max(
+            pos2(0., offset + pad),
+            pos2(1., offset + 1. / rows - pad),
+        );
+        p.image(texture, r, uv, C::WHITE);
     }
     fn panel(&mut self, ctx: &Context, k: Ink, ui: &mut Ui) {
         ui.set_width(550.);
@@ -1189,9 +1328,14 @@ impl App {
                 }
             }
             Dialog::Themes => {
-                for row in 0..5 {
+                ScrollArea::vertical()
+                    .id_salt("theme-picker")
+                    .max_height((ctx.screen_rect().height() - 210.).clamp(280., 560.))
+                    .show(ui, |ui| {
+                for row in 0..8 {
                     ui.horizontal(|ui| {
                         for i in [row * 2, row * 2 + 1] {
+                            if i >= NAMES.len() { continue; }
                             let name = NAMES[i];
                             let a = palette(i);
                             let (area, response) =
@@ -1260,6 +1404,7 @@ impl App {
                         }
                     });
                 }
+                    });
             }
             Dialog::Settings => {
                 let editable = self.session.is_none();
@@ -1614,7 +1759,7 @@ async fn room_layout_full_banner_and_roster() {
         })
         .collect();
     for (w, h) in [(850., 610.), (1030., 710.), (1440., 900.)] {
-        for theme in 0..10 {
+        for theme in 0..15 {
             app.theme = theme;
             let k = palette(theme);
             let frame = ctx.run(
@@ -1638,7 +1783,10 @@ async fn room_layout_full_banner_and_roster() {
                             Rect::from_min_size(t.pos, t.galley.size()),
                         );
                     }
-                    Shape::Mesh(m) if m.texture_id == app.art.id() => {
+                    Shape::Mesh(m)
+                        if m.texture_id == app.art.id()
+                            || m.texture_id == app.extra_art.id() =>
+                    {
                         banner = Some(m.calc_bounds())
                     }
                     _ => {}
