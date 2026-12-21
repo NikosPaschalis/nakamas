@@ -1759,7 +1759,7 @@ async fn room_layout_full_banner_and_roster() {
         })
         .collect();
     for (w, h) in [(850., 610.), (1030., 710.), (1440., 900.)] {
-        for theme in 0..10 {
+        for theme in 0..15 {
             app.theme = theme;
             let k = palette(theme);
             let frame = ctx.run(
@@ -1783,7 +1783,10 @@ async fn room_layout_full_banner_and_roster() {
                             Rect::from_min_size(t.pos, t.galley.size()),
                         );
                     }
-                    Shape::Mesh(m) if m.texture_id == app.art.id() => {
+                    Shape::Mesh(m)
+                        if m.texture_id == app.art.id()
+                            || m.texture_id == app.extra_art.id() =>
+                    {
                         banner = Some(m.calc_bounds())
                     }
                     _ => {}
