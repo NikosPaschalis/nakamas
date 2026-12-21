@@ -1202,8 +1202,9 @@ impl App {
                 }
             }
             Dialog::Themes => {
-                for row in 0..7 {
-                    ui.horizontal(|ui| {
+                ScrollArea::vertical().max_height(440.).show(ui, |ui| {
+                    for row in 0..7 {
+                        ui.horizontal(|ui| {
                         for i in row * 2..(row * 2 + 2).min(NAMES.len()) {
                             let name = NAMES[i];
                             let a = palette(i);
@@ -1271,8 +1272,9 @@ impl App {
                                 }
                             }
                         }
-                    });
-                }
+                        });
+                    }
+                });
             }
             Dialog::Settings => {
                 let editable = self.session.is_none();
