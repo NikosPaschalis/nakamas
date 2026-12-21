@@ -842,7 +842,14 @@ impl App {
             false,
         );
         p.hline(0.0..=w, rows, line);
-        let step = ((bottom - rows - 70.) / (count + 1) as f32).clamp(21., 43.);
+        // A normal link room has two people. Give both participants room to breathe.
+        // Keep the compact roster for desktop rooms that can contain more people.
+        let card_layout = count <= 1;
+        let step = if card_layout {
+            ((bottom - rows - 20.) / (count + 1) as f32).clamp(76., 112.)
+        } else {
+            ((bottom - rows - 70.) / (count + 1) as f32).clamp(21., 43.)
+        };
         let now = Instant::now();
         for (i, (id, name, muted, silenced, peak)) in
             std::iter::once((None, self.alias.as_str(), !live, false, level))
@@ -856,78 +863,169 @@ impl App {
             let cy = rows + 5. + (i as f32 + 0.5) * step;
             let active = speaking(&mut self.voices, id, peak, muted || silenced, now);
             let area = rect(9., cy - step / 2., split - 18., step - 1.);
-            if active {
-                p.rect_filled(area, 4., k.accent.gamma_multiply(0.18));
+
+            if card_layout {
                 p.rect_filled(
-                    rect(9., area.top() + 2., 3., area.height() - 4.),
-                    2.,
-                    k.accent,
+                    area,
+                    7.,
+                    if active { k.accent.gamma_multiply(0.13) } else { k.deck },
                 );
-                for j in 0..5 {
-                    let amp = 0.28
-                        + 0.72
-                            * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
-                                .sin()
-                                .abs());
-                    let height = 3. + amp * (6. + peak.min(24) as f32 * 0.28);
+                p.rect_stroke(
+                    area,
+                    7.,
+                    Stroke::new(1., if active { k.accent } else { k.line }),
+                    StrokeKind::Inside,
+                );
+                let avatar = pos2(area.left() + 31., cy);
+                p.circle_filled(avatar, 17., k.bg);
+                let initials = name
+                    .split_whitespace()
+                    .filter_map(|part| part.chars().next())
+                    .take(2)
+                    .collect::<String>()
+                    .to_uppercase();
+                p.text(
+                    avatar,
+                    Align2::CENTER_CENTER,
+                    initials,
+                    bold(12.),
+                    if active { k.accent } else { k.fg },
+                );
+                if active {
+                    let pulse = 0.75
+                        + 0.25 * (self.start.elapsed().as_secs_f32() * 8.).sin().abs();
+                    p.circle_stroke(
+                        avatar,
+                        21.,
+                        Stroke::new(1.5 + pulse, k.accent),
+                    );
+                }
+                let suffix = if i == 0 { "YOU" } else { "CONNECTED" };
+                word(
+                    &p,
+                    area.left() + 58.,
+                    cy - 10.,
+                    name,
+                    15.,
+                    if active { k.accent } else { k.fg },
+                    true,
+                );
+                word(
+                    &p,
+                    area.left() + 58.,
+                    cy + 12.,
+                    &format!("#{:02}  /  {suffix}", i + 1),
+                    10.,
+                    k.dim,
+                    false,
+                );
+                let status = if active {
+                    "SPEAKING"
+                } else if silenced {
+                    "MUTED HERE"
+                } else if muted {
+                    "MIC OFF"
+                } else {
+                    "ONLINE"
+                };
+                word(
+                    &p,
+                    area.right() - 76.,
+                    cy - 10.,
+                    status,
+                    9.,
+                    if active { k.accent } else { k.dim },
+                    true,
+                );
+                if active {
+                    for j in 0..4 {
+                        let amp = 0.28
+                            + 0.72
+                                * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
+                                    .sin()
+                                    .abs());
+                        let height = 3. + amp * (5. + peak.min(24) as f32 * 0.22);
+                        p.rect_filled(
+                            rect(area.right() - 36. + j as f32 * 5., cy + 10. - height * 0.5, 3., height),
+                            1.,
+                            k.accent,
+                        );
+                    }
+                } else {
+                    p.circle_filled(
+                        pos2(area.right() - 13., cy + 11.),
+                        3.,
+                        if muted || silenced { k.dim } else { k.aux },
+                    );
+                }
+            } else {
+                if active {
+                    p.rect_filled(area, 4., k.accent.gamma_multiply(0.18));
                     p.rect_filled(
-                        rect(split - 54. + j as f32 * 6., cy - height * 0.5, 3., height),
-                        1.,
+                        rect(9., area.top() + 2., 3., area.height() - 4.),
+                        2.,
                         k.accent,
+                    );
+                    p.circle_stroke(
+                        pos2(43., cy),
+                        11.,
+                        Stroke::new(1.5, k.accent),
+                    );
+                    for j in 0..5 {
+                        let amp = 0.28
+                            + 0.72
+                                * ((self.start.elapsed().as_secs_f32() * 12. + j as f32 * 1.6)
+                                    .sin()
+                                    .abs());
+                        let height = 3. + amp * (6. + peak.min(24) as f32 * 0.28);
+                        p.rect_filled(
+                            rect(split - 54. + j as f32 * 6., cy - height * 0.5, 3., height),
+                            1.,
+                            k.accent,
+                        );
+                    }
+                }
+                word(
+                    &p,
+                    18.,
+                    cy,
+                    &format!("#{:02}", i + 1),
+                    12.,
+                    if active { k.accent } else { k.dim },
+                    false,
+                );
+                let size = 14.;
+                let max = ((split - 126.) / (size * 0.62)) as usize;
+                let suffix = if i == 0 { " · me" } else { "" };
+                let limit = max.saturating_sub(suffix.chars().count());
+                let mut title = name.chars().take(limit).collect::<String>();
+                if name.chars().count() > limit {
+                    title.pop();
+                    title.push('…');
+                }
+                title.push_str(suffix);
+                word(
+                    &p,
+                    54.,
+                    cy,
+                    &title,
+                    size,
+                    if active { k.accent } else if silenced { k.dim } else { k.fg },
+                    active,
+                );
+                if !active {
+                    word(
+                        &p,
+                        split - 61.,
+                        cy,
+                        if silenced { "LOCAL" } else if muted { "MUTE" } else { "  ON" },
+                        12.,
+                        k.dim,
+                        true,
                     );
                 }
             }
-            word(
-                &p,
-                18.,
-                cy,
-                &format!("#{:02}", i + 1),
-                12.,
-                if active { k.accent } else { k.dim },
-                false,
-            );
-            let size = if step < 26. { 14. } else { 16. };
-            let max = ((split - 126.) / (size * 0.62)) as usize;
-            let suffix = if i == 0 { " · me" } else { "" };
-            let limit = max.saturating_sub(suffix.chars().count());
-            let mut title = name.chars().take(limit).collect::<String>();
-            if name.chars().count() > limit {
-                title.pop();
-                title.push('…');
-            }
-            title.push_str(suffix);
-            word(
-                &p,
-                54.,
-                cy,
-                &title,
-                size,
-                if active {
-                    k.accent
-                } else if silenced {
-                    k.dim
-                } else {
-                    k.fg
-                },
-                active,
-            );
-            if !active {
-                word(
-                    &p,
-                    split - 61.,
-                    cy,
-                    if silenced {
-                        "LOCAL"
-                    } else if muted {
-                        "MUTE"
-                    } else {
-                        "  ON"
-                    },
-                    12.,
-                    k.dim,
-                    true,
-                );
-            }
+
             if i > 0 {
                 ui.interact(area, Id::new(("person", id)), Sense::hover())
                     .on_hover_text(format!(
