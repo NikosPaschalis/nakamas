@@ -10,7 +10,7 @@ use std::{
     sync::atomic::Ordering::Relaxed,
     time::{Duration, Instant},
 };
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 13] = [
     "Amber",
     "Classic",
     "Modern",
@@ -21,6 +21,9 @@ const NAMES: [&str; 10] = [
     "Manga",
     "Arcade",
     "Hacker",
+    "Eldoria",
+    "Afterburn",
+    "Arcane",
 ];
 const KEYS: [(&str, i32); 5] = [
     ("F8", 119),
@@ -67,6 +70,15 @@ fn palette(t: usize) -> Ink {
         ],
         9 => [
             0x050c08, 0x0d190e, 0x31512a, 0xe9ffdc, 0x91bd83, 0x9cfa34, 0x42ec99,
+        ],
+        10 => [
+            0x111d2c, 0x1b2b3b, 0x314a61, 0xf1e5cf, 0xa8b9c9, 0xd6b77a, 0x8cabc2,
+        ],
+        11 => [
+            0x101820, 0x1b2830, 0x33434b, 0xeaf0f2, 0x9caeb5, 0xff7043, 0xf5b36c,
+        ],
+        12 => [
+            0x171323, 0x241d35, 0x49305f, 0xf5eeff, 0xb9a9cc, 0xb88cff, 0x7ce0d3,
         ],
         _ => [
             0x100f0d, 0x191713, 0x493920, 0xffefd7, 0xbcae97, 0xffa431, 0xffc577,
@@ -632,7 +644,7 @@ impl App {
             let y = (h - 345.) / 2. + 27.;
             if self.theme == 3 {
                 sky(&p, rect(0., 63., w, y - 82.), k)
-            } else if self.theme >= 4 {
+            } else if (4..10).contains(&self.theme) {
                 self.banner(&p, rect(0., 63., w, y - 84.), self.theme);
             }
             word(
@@ -743,7 +755,7 @@ impl App {
         let level = if live { s.mix.level.load(Relaxed) } else { 0 };
         let bottom = h - 77.;
         let count = self.people.len();
-        let band = if self.theme >= 3 {
+        let band = if self.theme >= 3 && self.theme < 10 {
             ((h - 610.) * 0.36 + 65.).clamp(65., 135.)
         } else {
             0.
@@ -751,7 +763,7 @@ impl App {
         let banner = rect(0., 63., w, band);
         if self.theme == 3 {
             sky(&p, banner, k)
-        } else if self.theme >= 4 {
+        } else if (4..10).contains(&self.theme) {
             self.banner(&p, banner, self.theme);
         }
         let top = 63. + band;
@@ -1055,6 +1067,7 @@ impl App {
         }
     }
     fn banner(&self, p: &Painter, r: Rect, index: usize) {
+        debug_assert!((4..10).contains(&index));
         let offset = (index - 4) as f32 / 6.;
         let pad = 2. / 1254.;
         let uv = Rect::from_min_max(pos2(0., offset + pad), pos2(1., offset + 1. / 6. - pad));
@@ -1189,9 +1202,9 @@ impl App {
                 }
             }
             Dialog::Themes => {
-                for row in 0..5 {
+                for row in 0..7 {
                     ui.horizontal(|ui| {
-                        for i in [row * 2, row * 2 + 1] {
+                        for i in row * 2..(row * 2 + 2).min(NAMES.len()) {
                             let name = NAMES[i];
                             let a = palette(i);
                             let (area, response) =
@@ -1199,7 +1212,7 @@ impl App {
                             let p = ui.painter();
                             p.rect_filled(area, 3., a.bg);
                             let band = rect(area.min.x, area.min.y, 269., 44.);
-                            if i >= 4 {
+                            if (4..10).contains(&i) {
                                 self.banner(p, band, i);
                             } else if i == 3 {
                                 sky(p, band, a)
