@@ -930,7 +930,7 @@ impl App {
                 };
                 word(
                     &p,
-                    area.right() - 76.,
+                    area.right() - 91.,
                     cy - 10.,
                     status,
                     9.,
